@@ -9,7 +9,7 @@
      変えたら README の「シェルの変更点」に書く */
 (function(){
 
-var VER = '0.4.12';                // 🔴 更新のたびに上げる(build.gradle の versionName / sw.js の CACHE と一緒に)
+var VER = '0.4.13';                // 🔴 更新のたびに上げる(build.gradle の versionName / sw.js の CACHE と一緒に)
 var APP_KEY = 'watashi_tebiki';        // バックアップの識別(別アプリのファイルを読まない)
 var LS = 'tebiki.';
 var LS_PREF = LS + 'pref.v1';
@@ -559,10 +559,11 @@ function importBackup(e){
     try{
       d = JSON.parse(r.result);
       if(!d || d.app !== APP_KEY) throw new Error('different app');
+      if(!d.data || typeof d.data !== 'object' || Array.isArray(d.data)) throw new Error('no data');   // 中身の無いファイルで今の記録を消さない(2026-12-23)
     }catch(err){ toast(T('set.importFail')); return; }
     askBox(T('set.importConfirm'), function(ok){   // Play版はアプリの中の窓(はい/いいえ)・Web版は window.confirm
       if(!ok) return;
-      var src = (d.data && typeof d.data === 'object' && !Array.isArray(d.data)) ? d.data : {};
+      var src = d.data;
       /* 途中で書けなかったら(容量オーバー等)元の「tebiki.」のキーに戻して「よみこめませんでした」(2026-10-30・知って欲しい事ブックと同じ作り) */
       if(!replaceData(src)){ toast(T('set.importFail')); return; }
       pref = sanitizePref(d.pref);

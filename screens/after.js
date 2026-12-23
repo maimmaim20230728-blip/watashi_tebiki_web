@@ -41,7 +41,7 @@
     var labels = api.T('screen.after.f');
     var head = api.T('screen.after.title') + (filter !== 'all' ? P.SEP + P.tagName(api, filter) : '');
     var text = shown(api).map(function(s){
-      var lines = ['■ ' + P.tagName(api, s.tag) + P.SEP + P.fmt(s.updated, api.lang)];
+      var lines = ['■ ' + P.joined([P.tagName(api, s.tag), P.fmt(s.updated, api.lang)])];
       for(var i = 0; i < 4; i++) if(s.f[i]) lines.push(labels[i] + ':\n' + s.f[i]);
       return lines.join('\n');
     }).join('\n\n');
@@ -79,7 +79,7 @@
         li.setAttribute('data-id', s.id);
         var g = api.el('div', 'grow');
         g.appendChild(api.el('div', 'dict-word', s.f[0]));
-        g.appendChild(api.el('div', 'hint', P.tagName(api, s.tag) + P.SEP + P.fmt(s.updated, api.lang) + (s.f[2] ? P.SEP + api.T('screen.after.f')[2] + ': ' + s.f[2] : '')));
+        g.appendChild(api.el('div', 'hint', P.joined([P.tagName(api, s.tag), P.fmt(s.updated, api.lang), s.f[2] ? api.T('screen.after.f')[2] + ': ' + s.f[2] : ''])));
         li.appendChild(g);
         li.appendChild(api.el('span', 'hint', '›'));
         api.Tap.bind(li, function(){ renderDetail(c, api, s); });
@@ -146,7 +146,7 @@
     var back = api.el('button', 'btn', '‹ ' + api.T('common.back')); back.id = 'after-back';
     api.Tap.bind(back, function(){ renderList(c, api); });
     c.appendChild(back);
-    c.appendChild(api.el('p', 'hint', P.tagName(api, s.tag) + P.SEP + P.fmt(s.updated, api.lang)));
+    c.appendChild(api.el('p', 'hint', P.joined([P.tagName(api, s.tag), P.fmt(s.updated, api.lang)])));
     var labels = api.T('screen.after.f');
     var blocks = [];
     for(var i = 0; i < 4; i++){

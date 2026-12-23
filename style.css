@@ -228,6 +228,9 @@ input[type="file"].hidden{ display:none; }
 .dict-maybe{ margin:4px 0 0; padding-left:1.2em; }
 .dict-maybe li{ margin:0 0 4px; }
 .pre-answer{ font-size:1.25em; font-weight:700; line-height:1.4; background:var(--card); border-radius:10px; padding:10px 12px; overflow-wrap:anywhere; }
+.call-copy .btn{ flex:1 1 9em; min-width:0; min-height:48px; overflow-wrap:anywhere; }
+.pre-full{ margin:10px 0; }
+.pre-full-text{ margin:0 0 8px; }
 .field input.call-input{ font-size:1.35em; font-weight:700; letter-spacing:.04em; }
 /* 右から左(ar)でも大ボタンの文字は行の始まりにそろえる */
 .big-btn{ text-align:start; }

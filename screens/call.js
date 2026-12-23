@@ -25,6 +25,43 @@
 
   var box = null;   // いま描いている入れ物(戻るボタン用)
 
+  /* メモ4欄を「あとで 書く」か だいほんの書きかけに写す(元のメモは そのまま)。書きかけがあれば たずねてから。
+     after: draft.afterForm の「なにが あった」へ / script: draft.script(だいほん画面が読んで書きかけにする) */
+  function copyTo(api, to, fv, done){
+    if(!fv.some(function(x){ return x; })){ api.toast(api.T('screen.call.needAny')); return; }
+    var labels = api.T('screen.call.f');
+    /* ar(右から左)は、書いた値を1つずつ囲む(U+2068〜U+2069)。電話番号の数字の並びが入れ替わって見えないように */
+    function iso(v){ return api.rtl ? '\u2068' + v + '\u2069' : v; }
+    var text = labels.map(function(l, i){ return fv[i] ? l + ': ' + iso(fv[i]) : ''; }).filter(function(x){ return x; }).join('\n');
+    var key = (to === 'after') ? 'draft.afterForm' : 'draft.scriptForm';
+    function go(){
+      if(to === 'after'){
+        if(!api.save(key, { id:null, tag:'phone', f:[text, '', '', ''] })){ api.toast(api.T('common.storageFull')); return; }
+      } else {
+        var title = [fv[0], fv[1]].filter(function(x){ return x; }).join(window.TEBIKI_PARTS.SEP) || api.T('screen.call.title');
+        if(!api.save('draft.script', { tag:'phone', title:title, body:text })){ api.toast(api.T('common.storageFull')); return; }
+      }
+      if(done) done();
+      api.go(to);
+    }
+    var form = api.load(key, null);
+    var writing = form && typeof form === 'object' && (to === 'after'
+      ? window.TEBIKI_PARTS.strs(form.f, 4).join('').trim()
+      : (String(form.title || '').trim() || String(form.body || '').trim()));
+    if(!writing){ go(); return; }
+    api.ask(api.T(to === 'after' ? 'screen.call.afterAsk' : 'screen.call.scriptAsk'), function(ok){ if(ok) go(); }, false);
+  }
+  function copyRow(api, id, get, done){
+    var row = api.el('div', 'btn-row call-copy');
+    ['after','script'].forEach(function(to){
+      var b = api.el('button', 'btn', api.T(to === 'after' ? 'screen.call.toAfter' : 'screen.call.toScript'));
+      b.id = id + '-' + to;
+      api.Tap.bind(b, function(){ copyTo(api, to, get(), done); });
+      row.appendChild(b);
+    });
+    return row;
+  }
+
   window.SCREENS.register('call', {
     /* 戻るボタン(Play版・2026-09-29): 「欄を からにする」の確かめ中なら いいえ と同じ。そうでなければ来た画面へ
        (4つの欄は入れるたびに書きかけとして残すので、離れても消えない=確かめない) */
@@ -76,6 +113,9 @@
         api.remove(DRAFT);
         again();
       } }));
+      /* いまの4欄を 打ち直さずに写す */
+      c.appendChild(copyRow(api, 'call-to', current));
+      c.appendChild(api.el('p', 'hint', api.T('screen.call.copyNote')));
 
       /* 聞き返しの言い方(相手に見せる文なので漢字。タップで大きく) */
       c.appendChild(api.el('h2', 'sec-h', api.T('screen.call.askBack')));
@@ -95,12 +135,15 @@
       var ul = api.el('ul', 'list'); ul.id = 'call-recent';
       var list = load(api);
       if(!list.length) ul.appendChild(api.el('li', 'empty', api.T('screen.call.empty')));
+      /* 5件そろったら、次の ほぞんで いちばん古い電話が消えることを 先に知らせる(2026-12-23) */
+      if(list.length >= MAX){ var fn = api.el('p', 'note', api.T('screen.call.full')); fn.id = 'call-full'; c.appendChild(fn); }
       list.forEach(function(h){
         var li = api.el('li', 'tappable');
         li.setAttribute('data-id', h.id);
         var g = api.el('div', 'grow');
         g.appendChild(api.el('div', 'dict-word', h.f[0] + (h.f[1] ? P.SEP + h.f[1] : '')));
-        g.appendChild(api.el('div', 'hint', P.fmt(h.at, api.lang) + (h.f[2] ? P.SEP + labels[2] + ': ' + h.f[2] : '')));
+        var sub = P.joined([P.fmt(h.at, api.lang), h.f[2] ? labels[2] + ': ' + h.f[2] : '']);
+        if(sub) g.appendChild(api.el('div', 'hint', sub));
         li.appendChild(g);
         li.appendChild(api.el('span', 'hint', '›'));
         api.Tap.bind(li, function(){
@@ -111,6 +154,7 @@
             api.toast(api.T('common.deleted'));
             again();
           } });
+          ov.insertBefore(copyRow(api, 'call-memo', function(){ return h.f.slice(); }, function(){ ov.remove(); }), ov.querySelector('#tebiki-ov-close'));
           ov.insertBefore(del, ov.querySelector('#tebiki-ov-close'));
         });
         ul.appendChild(li);

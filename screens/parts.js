@@ -1,6 +1,6 @@
 'use strict';
 /* 画面共通の小さな部品(このアプリ固有。シェル app.js は触らない)
-   ・window.TEBIKI_PARTS = { TAGS, SEP, uid, fmt, str, num, strs, tagName, toTop, field, chips, tagSelect, overlay, confirmRow, disarm, askDiscard, bigBtn, exportText, exportBtn }
+   ・window.TEBIKI_PARTS = { TAGS, SEP, uid, fmt, joined, str, num, strs, tagName, toTop, field, chips, tagSelect, overlay, confirmRow, disarm, askDiscard, bigBtn, exportText, exportBtn }
    ・各画面は render のときに参照する(読み込み順に依存しない)
    ・操作は全部 api.Tap.bind。select と input/textarea の入力だけネイティブイベント */
 (function(){
@@ -9,16 +9,24 @@
 
   function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function pad(n){ return (n < 10 ? '0' : '') + n; }
-  /* 日付: ja/zh/ko/en は 月/日、de は 日.月.、nl は 日-月、ほかは 日/月(数字は全言語 西洋数字のまま) */
+  /* 日付(年つき): ja/zh/ko は 年/月/日、en は 月/日/年、de は 日.月.年、nl は 日-月-年、ほかは 日/月/年(数字は全言語 西洋数字のまま)
+     ar(右から左)は、日時のまとまりを左から右に囲む(U+2066〜U+2069)。順番が入れ替わって見えないように
+     時刻が分からない記録(入っていない・0・壊れた値)は '' を返して日時を出さない(今の日時を代わりに出すと本当の日付に見える) */
   function fmt(ts, lang){
-    var d = new Date(ts || Date.now());
-    var m = d.getMonth() + 1, day = d.getDate();
-    var md = ['ja','zh','ko','en'].indexOf(lang || 'ja') >= 0 ? (m + '/' + day)
-           : (lang === 'de') ? (day + '.' + m + '.')
-           : (lang === 'nl') ? (day + '-' + m)
-           : (day + '/' + m);
-    return md + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if(typeof ts !== 'number' || !(ts > 0)) return '';
+    var d = new Date(ts);
+    if(isNaN(d.getTime())) return '';
+    var y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+    var md = ['ja','zh','ko'].indexOf(lang || 'ja') >= 0 ? (y + '/' + m + '/' + day)
+           : (lang === 'en') ? (m + '/' + day + '/' + y)
+           : (lang === 'de') ? (day + '.' + m + '.' + y)
+           : (lang === 'nl') ? (day + '-' + m + '-' + y)
+           : (day + '/' + m + '/' + y);
+    var out = md + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return (lang === 'ar') ? '\u2066' + out + '\u2069' : out;
   }
+  /* 空の部分をとばして区切りでつなぐ(日時が無いときに「 · 」が余らないように) */
+  function joined(list){ return list.filter(function(x){ return x; }).join(SEP); }
   /* バックアップ由来の欠けた値を整える(文字 / 数 / 文字の配列n個) */
   function str(x){ return (typeof x === 'string') ? x : (typeof x === 'number' ? String(x) : ''); }
   function num(x){ return (typeof x === 'number' && isFinite(x)) ? x : 0; }
@@ -215,5 +223,5 @@
     return b;
   }
 
-  window.TEBIKI_PARTS = { TAGS: TAGS, SEP: SEP, uid: uid, fmt: fmt, str: str, num: num, strs: strs, tagName: tagName, toTop: toTop, field: field, chips: chips, tagSelect: tagSelect, overlay: overlay, confirmRow: confirmRow, disarm: disarm, askDiscard: askDiscard, bigBtn: bigBtn, exportText: exportText, exportBtn: exportBtn };
+  window.TEBIKI_PARTS = { TAGS: TAGS, SEP: SEP, uid: uid, fmt: fmt, joined: joined, str: str, num: num, strs: strs, tagName: tagName, toTop: toTop, field: field, chips: chips, tagSelect: tagSelect, overlay: overlay, confirmRow: confirmRow, disarm: disarm, askDiscard: askDiscard, bigBtn: bigBtn, exportText: exportText, exportBtn: exportBtn };
 })();

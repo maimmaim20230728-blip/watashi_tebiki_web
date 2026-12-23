@@ -7,6 +7,7 @@
 (function(){
   var KEY = 'precheck.v1';
   var MAX = 30;
+  var WARN_OVER = 25;           // これを超えたら「古いものから消えます」を出す
   var step = 0;                 // 0=言うこと / 1〜4=問い / 5=見返し / 6=ほぞん済み一覧の1件
   var say = '';
   var ans = ['', '', '', ''];
@@ -34,11 +35,21 @@
     var qs = api.T('screen.precheck.q');
     var head = api.T('screen.precheck.title');
     var text = load(api).map(function(h){
-      var lines = ['■ ' + h.say, P.fmt(h.at, api.lang)];
+      var lines = ['■ ' + h.say], when = P.fmt(h.at, api.lang);
+      if(when) lines.push(when);
       for(var i = 0; i < 4; i++) if(h.a[i]) lines.push(qs[i] + ':\n' + h.a[i]);
       return lines.join('\n');
     }).join('\n\n');
     return { head:head, text:head + '\n\n' + text };
+  }
+
+  /* 30件を超えると古いものから消える、と先に知らせる(書き出しのボタンつき) */
+  function warnFull(c, api, id){
+    if(load(api).length <= WARN_OVER) return;
+    var box = api.el('div', 'note pre-full');
+    box.appendChild(api.el('p', 'pre-full-text', api.T('screen.precheck.full')));
+    box.appendChild(window.TEBIKI_PARTS.exportBtn(api, id, function(){ return exportData(api); }));
+    c.appendChild(box);
   }
 
   function renderStart(c, api){
@@ -62,13 +73,15 @@
     var hist = load(api);
     if(hist.length){
       c.appendChild(api.el('h2', 'sec-h', api.T('screen.precheck.history')));
+      warnFull(c, api, 'pre-full-export');
       var ul = api.el('ul', 'list'); ul.id = 'pre-history';
       hist.forEach(function(h){
         var li = api.el('li', 'tappable');
         li.setAttribute('data-id', h.id);
         var g = api.el('div', 'grow');
         g.appendChild(api.el('div', 'dict-word', h.say));
-        g.appendChild(api.el('div', 'hint', P.fmt(h.at, api.lang)));
+        var when = P.fmt(h.at, api.lang);
+        if(when) g.appendChild(api.el('div', 'hint', when));
         li.appendChild(g);
         li.appendChild(api.el('span', 'hint', '›'));
         api.Tap.bind(li, function(){
@@ -131,6 +144,7 @@
       } }));
       return;
     }
+    warnFull(c, api, 'pre-full-review');
     var redo = api.el('button', 'btn', api.T('screen.precheck.redo')); redo.id = 'pre-redo';
     api.Tap.bind(redo, function(){ step = 1; renderQ(c, api); });
     var save = api.el('button', 'btn primary', api.T('screen.precheck.saveIt')); save.id = 'pre-save';

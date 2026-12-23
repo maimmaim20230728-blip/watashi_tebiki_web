@@ -11,6 +11,8 @@
   var FORM = 'draft.scriptForm';
   var TAGS_ALL = ['work','school','hospital','shop','family','phone','rule'];
   var filter = 'all';
+  var query = '';        // ことばで さがす(保存しない)
+  var SEARCH_FROM = 5;   // この本数から 検索の欄を出す
   var mode = 'list';     // list / form / detail
   var cur = null;        // 編集中・表示中の1件
   /* 戻るボタン(Play版・2026-09-29) */
@@ -37,6 +39,12 @@
     return load(api).filter(function(s){ return filter === 'all' || s.tag === filter; })
       .sort(function(a, b){ return b.updated - a.updated; });
   }
+  /* 検索の文字をそろえる(辞典と同じ): 全角・半角(NFKC)、大文字・小文字、カタカナ→ひらがな、空白を詰める */
+  function norm(t){
+    t = String(t == null ? '' : t);
+    try{ t = t.normalize('NFKC'); }catch(_){}
+    return t.toLowerCase().replace(/[ァ-ヶ]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0x60); }).replace(/\s+/g, '');
+  }
   function cleanForm(f){
     return { id:(typeof f.id === 'string') ? f.id : null, tag:(TAGS_ALL.indexOf(f.tag) >= 0) ? f.tag : 'work',
              title:window.TEBIKI_PARTS.str(f.title), body:window.TEBIKI_PARTS.str(f.body),
@@ -48,7 +56,7 @@
     var P = window.TEBIKI_PARTS;
     var head = api.T('screen.script.title') + (filter !== 'all' ? P.SEP + P.tagName(api, filter) : '');
     var text = shown(api).map(function(s){
-      return '■ ' + s.title + '\n' + P.tagName(api, s.tag) + P.SEP + P.fmt(s.updated, api.lang) + (s.body ? '\n' + s.body : '');
+      return '■ ' + s.title + '\n' + P.joined([P.tagName(api, s.tag), P.fmt(s.updated, api.lang)]) + (s.body ? '\n' + s.body : '');
     }).join('\n\n');
     return { head:head, text:head + '\n\n' + text };
   }
@@ -64,6 +72,11 @@
     add.id = 'script-add';
     api.Tap.bind(add, function(){ renderForm(c, api, null); });
     c.appendChild(add);
+    if(load(api).length >= SEARCH_FROM){
+      var find = P.field(api, { label:api.T('screen.dict.search'), value:query, id:'script-q', nodirty:true });
+      find.input.addEventListener('input', function(){ query = find.input.value; draw(); });
+      c.appendChild(find.wrap);
+    } else query = '';
     c.appendChild(P.chips(api, { all:true, tags:TAGS_ALL, value:filter, onPick:function(t){ filter = t; draw(); } }));
     var ul = api.el('ul', 'list'); ul.id = 'script-list';
     c.appendChild(ul);
@@ -72,7 +85,12 @@
     function draw(){
       ul.textContent = '';
       var list = shown(api);
-      exp.classList.toggle('hidden', !list.length);
+      exp.classList.toggle('hidden', !list.length);   // 書き出しは いま絞っている章の全部(検索には しぼられない)
+      var q = norm(query);
+      if(q && list.length){
+        list = list.filter(function(s){ return norm(s.title + '\n' + s.body).indexOf(q) >= 0; });
+        if(!list.length){ ul.appendChild(api.el('li', 'empty', api.T('screen.dict.noHit'))); return; }
+      }
       if(!list.length){
         ul.appendChild(api.el('li', 'empty', filter === 'all' ? api.T('screen.script.empty') : api.T('common.emptyTag').replace('{t}', P.tagName(api, filter))));
         return;
@@ -82,7 +100,7 @@
         li.setAttribute('data-id', s.id);
         var g = api.el('div', 'grow');
         g.appendChild(api.el('div', 'dict-word', s.title));
-        g.appendChild(api.el('div', 'hint', P.tagName(api, s.tag) + P.SEP + P.fmt(s.updated, api.lang)));
+        g.appendChild(api.el('div', 'hint', P.joined([P.tagName(api, s.tag), P.fmt(s.updated, api.lang)])));
         li.appendChild(g);
         li.appendChild(api.el('span', 'hint', '›'));
         api.Tap.bind(li, function(){ renderDetail(c, api, s); });
@@ -150,7 +168,7 @@
     api.Tap.bind(back, function(){ renderList(c, api); });
     c.appendChild(back);
     c.appendChild(api.el('h1', 'scr-title', s.title));
-    c.appendChild(api.el('p', 'hint', P.tagName(api, s.tag) + P.SEP + P.fmt(s.updated, api.lang)));
+    c.appendChild(api.el('p', 'hint', P.joined([P.tagName(api, s.tag), P.fmt(s.updated, api.lang)])));
     var card = api.el('div', 'card');
     card.appendChild(api.el('p', 'pre dict-text', s.body || ''));
     c.appendChild(card);
